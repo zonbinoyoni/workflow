@@ -1,0 +1,28 @@
+{
+  "blocks": [
+    {
+      "id": "206d95e5-dd74-44b5-a018-a56ac84f17ce",
+      "title": "Новый блок",
+      "description": "",
+      "url": "",
+      "x": 728,
+      "y": 31,
+      "width": 180,
+      "height": 56,
+      "fontScale": 1,
+      "subblocks": []
+    },
+    {
+      "id": "27a2159e-a658-404f-94c1-6d0db303cd1c",
+      "title": "Новый блок",
+      "description": "",
+      "url": "",
+      "x": 701,
+      "y": 249,
+      "width": 180,
+      "height": 56,
+      "fontScale": 1,
+      "subblocks": []
+    }
+  ]
+}

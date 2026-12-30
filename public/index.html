@@ -11,42 +11,52 @@
     <script src="/app.js" defer></script>
   </head>
   <body>
-    <div class="app-shell">
-      <main class="workspace" aria-label="Дерево блоков">
-        <div class="board" id="board" aria-live="polite">
-          <svg class="connections" id="connections" aria-hidden="true"></svg>
-          <div class="subblock-layer" id="subblock-layer"></div>
-          <div class="parent-layer" id="parent-layer"></div>
-        </div>
-        <button class="add-block" id="add-block" type="button" aria-label="Добавить блок">+</button>
-      </main>
-
-      <div class="drawer-backdrop" id="drawer-backdrop"></div>
-      <aside class="drawer" id="drawer" aria-label="Редактирование блока" aria-hidden="true">
-        <div class="drawer-top">
-          <button class="icon-button close-drawer" id="close-drawer" type="button" aria-label="Закрыть">×</button>
-        </div>
-        <div class="drawer-content">
-          <label class="field-label" for="block-title">Название блока</label>
-          <input class="title-input" id="block-title" type="text" maxlength="100" placeholder="Например, Работа">
-
-          <label class="field-label description-label" for="block-description">Описание</label>
-          <textarea class="description-input" id="block-description" rows="3" maxlength="1000" placeholder="Описание блока"></textarea>
-
-          <label class="field-label block-url-label" for="block-url">Ссылка</label>
-          <input class="title-input" id="block-url" type="url" maxlength="2000" placeholder="https://example.com">
-
-          <div class="subblocks-heading">
-            <h2>Подблоки</h2>
+    <section class="page-section" id="first-section">
+      <div class="app-shell">
+        <main class="workspace" aria-label="Дерево блоков">
+          <div class="board" id="board" aria-live="polite">
+            <svg class="connections" id="connections" aria-hidden="true"></svg>
+            <div class="subblock-layer" id="subblock-layer"></div>
+            <div class="parent-layer" id="parent-layer"></div>
           </div>
+          <button class="add-block" id="add-block" type="button" aria-label="Добавить блок">+</button>
+        </main>
 
-          <div class="subblock-list" id="subblock-list"></div>
-          <button class="add-subblock" id="add-subblock" type="button"><span>+</span> Добавить подблок</button>
-        </div>
-        <div class="drawer-footer">
-          <button class="delete-block" id="delete-block" type="button">Удалить блок</button>
-        </div>
-      </aside>
-    </div>
+        <div class="drawer-backdrop" id="drawer-backdrop"></div>
+        <aside class="drawer" id="drawer" aria-label="Редактирование блока" aria-hidden="true">
+          <div class="drawer-top">
+            <button class="icon-button close-drawer" id="close-drawer" type="button" aria-label="Закрыть">×</button>
+          </div>
+          <div class="drawer-content">
+            <label class="field-label" for="block-title">Название блока</label>
+            <input class="title-input" id="block-title" type="text" maxlength="100" placeholder="Например, Работа">
+
+            <label class="field-label description-label" for="block-description">Описание</label>
+            <textarea class="description-input" id="block-description" rows="3" maxlength="1000" placeholder="Описание блока"></textarea>
+
+            <label class="field-label block-url-label" for="block-url">Ссылка</label>
+            <input class="title-input" id="block-url" type="url" maxlength="2000" placeholder="https://example.com">
+
+            <div class="subblocks-heading">
+              <h2>Подблоки</h2>
+            </div>
+
+            <div class="subblock-list" id="subblock-list"></div>
+            <button class="add-subblock" id="add-subblock" type="button"><span>+</span> Добавить подблок</button>
+          </div>
+          <div class="drawer-footer">
+            <button class="delete-block" id="delete-block" type="button">Удалить блок</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="page-section" id="second-section" aria-label="Дубликат первой секции">
+      <iframe class="section-frame" src="/editor.html?dataset=second" title="Дубликат редактора"></iframe>
+    </section>
+
+    <section class="page-section third-section" aria-label="Пустая секция">
+      <div class="center-text">текст</div>
+    </section>
   </body>
 </html>

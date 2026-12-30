@@ -9,6 +9,9 @@ const descriptionInput = document.querySelector("#block-description");
 const blockUrlInput = document.querySelector("#block-url");
 const subblockList = document.querySelector("#subblock-list");
 
+const dataset = new URLSearchParams(window.location.search).get("dataset") === "second" ? "second" : "primary";
+const blocksApiUrl = dataset === "second" ? "/api/blocks?dataset=second" : "/api/blocks";
+
 let blocks = [];
 let activeBlockId = null;
 let pointerDrag = null;
@@ -377,7 +380,7 @@ function scheduleSave() {
 
 async function save() {
   try {
-    const response = await fetch("/api/blocks", {
+    const response = await fetch(blocksApiUrl, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ blocks }),
@@ -393,7 +396,7 @@ async function save() {
 
 async function load() {
   try {
-    const response = await fetch("/api/blocks");
+    const response = await fetch(blocksApiUrl);
     if (!response.ok) throw new Error("Не удалось загрузить данные.");
     const document = await response.json();
     if (!document || !Array.isArray(document.blocks)) throw new Error("Файл данных имеет неверный формат.");

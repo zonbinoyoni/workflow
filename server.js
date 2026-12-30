@@ -6,11 +6,13 @@ const root = __dirname;
 const publicDir = path.join(root, "public");
 const dataDir = path.join(root, "data");
 const dataFile = path.join(dataDir, "blocks.json");
+const secondDataFile = path.join(dataDir, "blocks-second.json");
 const port = Number(process.env.PORT) || 3000;
 
 const contentTypes = {
   "/": "text/html; charset=utf-8",
   "/index.html": "text/html; charset=utf-8",
+  "/editor.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
   "/robots.txt": "text/plain; charset=utf-8",
@@ -21,13 +23,13 @@ const noIndexHeaders = {
   "Cache-Control": "no-store",
 };
 
-async function ensureDataFile() {
+async function ensureDataFile(filePath) {
   await fs.mkdir(dataDir, { recursive: true });
   try {
-    await fs.access(dataFile);
+    await fs.access(filePath);
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    await fs.writeFile(dataFile, JSON.stringify({ blocks: [] }, null, 2));
+    await fs.writeFile(filePath, JSON.stringify({ blocks: [] }, null, 2));
   }
 }
 
@@ -88,12 +90,13 @@ async function readRequestBody(request) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
+  const selectedDataFile = url.searchParams.get("dataset") === "second" ? secondDataFile : dataFile;
 
   if (url.pathname === "/api/blocks") {
     if (request.method === "GET") {
       try {
-        await ensureDataFile();
-        const document = JSON.parse(await fs.readFile(dataFile, "utf8"));
+        await ensureDataFile(selectedDataFile);
+        const document = JSON.parse(await fs.readFile(selectedDataFile, "utf8"));
         return sendJson(response, 200, document);
       } catch (error) {
         console.error("Could not read blocks:", error);
@@ -107,10 +110,10 @@ const server = http.createServer(async (request, response) => {
         if (!isValidDocument(document)) {
           return sendJson(response, 400, { error: "Некорректный формат данных." });
         }
-        await ensureDataFile();
-        const temporaryFile = `${dataFile}.tmp`;
+        await ensureDataFile(selectedDataFile);
+        const temporaryFile = `${selectedDataFile}.tmp`;
         await fs.writeFile(temporaryFile, JSON.stringify(document, null, 2), "utf8");
-        await fs.rename(temporaryFile, dataFile);
+        await fs.rename(temporaryFile, selectedDataFile);
         return sendJson(response, 200, { ok: true });
       } catch (error) {
         if (error.status === 413) {
@@ -154,7 +157,7 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-ensureDataFile()
+ensureDataFile(dataFile)
   .then(() => {
     server.listen(port, "127.0.0.1", () => {
       console.log(`Страница доступна: http://127.0.0.1:${port}`);
