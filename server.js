@@ -13,6 +13,12 @@ const contentTypes = {
   "/index.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
+  "/robots.txt": "text/plain; charset=utf-8",
+};
+
+const noIndexHeaders = {
+  "X-Robots-Tag": "noindex, nofollow, noarchive, nosnippet, noimageindex",
+  "Cache-Control": "no-store",
 };
 
 async function ensureDataFile() {
@@ -58,7 +64,10 @@ function isValidDocument(document) {
 }
 
 function sendJson(response, status, value) {
-  response.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  response.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    ...noIndexHeaders,
+  });
   response.end(JSON.stringify(value));
 }
 
@@ -121,14 +130,22 @@ const server = http.createServer(async (request, response) => {
 
   const contentType = contentTypes[url.pathname];
   if (request.method !== "GET" || !contentType) {
-    response.writeHead(404);
+    response.writeHead(404, noIndexHeaders);
     return response.end("Not found");
   }
 
   try {
+    if (url.pathname === "/robots.txt") {
+      response.writeHead(200, {
+        "Content-Type": contentType,
+        ...noIndexHeaders,
+      });
+      return response.end("User-agent: *\nDisallow: /\n");
+    }
+
     const fileName = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
     const contents = await fs.readFile(path.join(publicDir, fileName));
-    response.writeHead(200, { "Content-Type": contentType });
+    response.writeHead(200, { "Content-Type": contentType, ...noIndexHeaders });
     response.end(contents);
   } catch (error) {
     console.error("Could not serve page:", error);
