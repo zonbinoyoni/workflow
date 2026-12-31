@@ -1,13 +1,17 @@
 const http = require("node:http");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+require("dotenv").config({ path: path.join(__dirname, ".env.local") });
 
 const root = __dirname;
-const publicDir = path.join(root, "public");
+const publicDir = path.join(root, "docs");
 const dataDir = path.join(root, "data");
 const dataFile = path.join(dataDir, "blocks.json");
 const secondDataFile = path.join(dataDir, "blocks-second.json");
 const port = Number(process.env.PORT) || 3000;
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabasePublishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+const supabaseConfigured = Boolean(supabaseUrl && supabasePublishableKey);
 
 const contentTypes = {
   "/": "text/html; charset=utf-8",
@@ -15,6 +19,7 @@ const contentTypes = {
   "/editor.html": "text/html; charset=utf-8",
   "/styles.css": "text/css; charset=utf-8",
   "/app.js": "text/javascript; charset=utf-8",
+  "/supabase-config.js": "text/javascript; charset=utf-8",
   "/robots.txt": "text/plain; charset=utf-8",
 };
 
@@ -31,6 +36,76 @@ async function ensureDataFile(filePath) {
     if (error.code !== "ENOENT") throw error;
     await fs.writeFile(filePath, JSON.stringify({ blocks: [] }, null, 2));
   }
+}
+
+function supabaseHeaders() {
+    return {
+      apikey: supabasePublishableKey,
+      Authorization: `Bearer ${supabasePublishableKey}`,
+      "Content-Type": "application/json",
+    };
+}
+
+async function readSupabaseDocument(sectionKey) {
+    if (!supabaseConfigured) {
+      const error = new Error("Supabase не настроен.");
+      error.status = 503;
+      throw error;
+    }
+
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/editor_documents?section_key=eq.${encodeURIComponent(sectionKey)}&select=data`,
+      { headers: supabaseHeaders() },
+    );
+    const payload = await response.json();
+    if (!response.ok) {
+      const error = new Error(payload.message || "Не удалось прочитать документ из Supabase.");
+      error.status = response.status;
+      throw error;
+    }
+    return payload[0]?.data || null;
+}
+
+async function writeSupabaseDocument(sectionKey, document) {
+    if (!supabaseConfigured) {
+      const error = new Error("Supabase не настроен.");
+      error.status = 503;
+      throw error;
+    }
+
+    const response = await fetch(`${supabaseUrl}/rest/v1/editor_documents`, {
+      method: "POST",
+      headers: {
+        ...supabaseHeaders(),
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify([{ section_key: sectionKey, data: document }]),
+    });
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = new Error(payload?.message || "Не удалось сохранить документ в Supabase.");
+      error.status = response.status;
+      throw error;
+    }
+}
+
+async function readLocalDocument(sectionKey) {
+    const localFile = sectionKey === "second" ? secondDataFile : dataFile;
+    await ensureDataFile(localFile);
+    return JSON.parse(await fs.readFile(localFile, "utf8"));
+}
+
+async function readDocument(sectionKey) {
+    const document = await readSupabaseDocument(sectionKey);
+    if (document) return document;
+
+    const localDocument = await readLocalDocument(sectionKey);
+    await writeSupabaseDocument(sectionKey, localDocument);
+    return localDocument;
+}
+
+function documentErrorStatus(error) {
+    return error.status >= 400 && error.status < 600 ? error.status : 500;
 }
 
 function isValidDocument(document) {
@@ -61,7 +136,17 @@ function isValidDocument(document) {
             typeof item.comment === "string" &&
             typeof item.url === "string",
         ),
-    )
+    ) &&
+    (document.visualLinks === undefined ||
+      (Array.isArray(document.visualLinks) &&
+        document.visualLinks.every(
+          (link) =>
+            link &&
+            typeof link === "object" &&
+            typeof link.sourceId === "string" &&
+            typeof link.targetId === "string" &&
+            link.sourceId !== link.targetId,
+        )))
   );
 }
 
@@ -90,17 +175,51 @@ async function readRequestBody(request) {
 
 const server = http.createServer(async (request, response) => {
   const url = new URL(request.url, `http://${request.headers.host || "localhost"}`);
-  const selectedDataFile = url.searchParams.get("dataset") === "second" ? secondDataFile : dataFile;
+  const sectionKey = url.searchParams.get("dataset") === "second" ? "second" : "primary";
+
+  if (url.pathname === "/api/supabase-status") {
+    if (!supabaseConfigured) {
+      return sendJson(response, 503, { error: "Supabase не настроен." });
+    }
+    try {
+      const result = await fetch(`${supabaseUrl}/rest/v1/editor_documents?select=section_key&limit=5`, {
+        headers: {
+          apikey: supabasePublishableKey,
+          Authorization: `Bearer ${supabasePublishableKey}`,
+        },
+      });
+      const payload = await result.json();
+      if (result.status === 404) {
+        return sendJson(response, 200, {
+          connected: true,
+          tableExists: false,
+          tables: [],
+          rows: [],
+        });
+      }
+      if (!result.ok) throw new Error(payload.message || "Не удалось подключиться к Supabase.");
+      return sendJson(response, 200, {
+        connected: true,
+        tableExists: true,
+        tables: ["editor_documents"],
+        rows: payload,
+      });
+    } catch (error) {
+      console.error("Could not connect to Supabase:", error);
+      return sendJson(response, 502, { error: "Не удалось подключиться к Supabase." });
+    }
+  }
 
   if (url.pathname === "/api/blocks") {
     if (request.method === "GET") {
       try {
-        await ensureDataFile(selectedDataFile);
-        const document = JSON.parse(await fs.readFile(selectedDataFile, "utf8"));
+        const document = await readDocument(sectionKey);
         return sendJson(response, 200, document);
       } catch (error) {
         console.error("Could not read blocks:", error);
-        return sendJson(response, 500, { error: "Не удалось прочитать файл с данными." });
+        return sendJson(response, documentErrorStatus(error), {
+          error: error.message || "Не удалось прочитать данные.",
+        });
       }
     }
 
@@ -110,10 +229,7 @@ const server = http.createServer(async (request, response) => {
         if (!isValidDocument(document)) {
           return sendJson(response, 400, { error: "Некорректный формат данных." });
         }
-        await ensureDataFile(selectedDataFile);
-        const temporaryFile = `${selectedDataFile}.tmp`;
-        await fs.writeFile(temporaryFile, JSON.stringify(document, null, 2), "utf8");
-        await fs.rename(temporaryFile, selectedDataFile);
+        await writeSupabaseDocument(sectionKey, document);
         return sendJson(response, 200, { ok: true });
       } catch (error) {
         if (error.status === 413) {
@@ -123,7 +239,9 @@ const server = http.createServer(async (request, response) => {
           return sendJson(response, 400, { error: "Не удалось разобрать JSON." });
         }
         console.error("Could not save blocks:", error);
-        return sendJson(response, 500, { error: "Не удалось сохранить данные." });
+        return sendJson(response, documentErrorStatus(error), {
+          error: error.message || "Не удалось сохранить данные.",
+        });
       }
     }
 
@@ -157,14 +275,7 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
-ensureDataFile(dataFile)
-  .then(() => {
-    server.listen(port, "127.0.0.1", () => {
-      console.log(`Страница доступна: http://127.0.0.1:${port}`);
-      console.log(`Данные хранятся в: ${dataFile}`);
-    });
-  })
-  .catch((error) => {
-    console.error("Could not initialize data file:", error);
-    process.exitCode = 1;
-  });
+server.listen(port, "127.0.0.1", () => {
+  console.log(`Страница доступна: http://127.0.0.1:${port}`);
+  console.log(`Хранилище данных: ${supabaseConfigured ? "Supabase" : "не настроено"}`);
+});

@@ -10,7 +10,10 @@ const blockUrlInput = document.querySelector("#block-url");
 const subblockList = document.querySelector("#subblock-list");
 
 const dataset = new URLSearchParams(window.location.search).get("dataset") === "second" ? "second" : "primary";
-const blocksApiUrl = dataset === "second" ? "/api/blocks?dataset=second" : "/api/blocks";
+const supabaseConfig = globalThis.SUPABASE_CONFIG || {};
+const documentUrl = supabaseConfig.url
+  ? `${supabaseConfig.url}/rest/v1/editor_documents?section_key=eq.${dataset}&select=data`
+  : "";
 
 let blocks = [];
 let activeBlockId = null;
@@ -18,6 +21,20 @@ let pointerDrag = null;
 let pointerResize = null;
 let justDraggedBlockId = null;
 let saveTimer;
+let visualLinks = [];
+let visualLinkDrag = null;
+let visualConnections;
+
+function createVisualConnectionsLayer() {
+  if (dataset !== "second") return;
+
+  visualConnections = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  visualConnections.setAttribute("class", "visual-connections");
+  visualConnections.setAttribute("aria-hidden", "true");
+  board.append(visualConnections);
+}
+
+createVisualConnectionsLayer();
 
 function makeId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -72,6 +89,7 @@ function renderBoard() {
       ${clickableUrl(block.url || "") ? `<a class="block-link" href="${escapeHtml(clickableUrl(block.url))}" target="_blank" rel="noopener noreferrer">↗ Открыть ссылку</a>` : ""}
       <button class="remove-block" type="button" aria-label="Удалить блок ${escapeHtml(block.title || "Без названия")}" title="Удалить блок">×</button>
       <button class="resize-handle" type="button" aria-label="Изменить размер блока" title="Изменить размер блока"><span></span></button>
+      ${dataset === "second" ? '<button class="direction-handle" type="button" aria-label="Потянуть связь к другой карточке" title="Потянуть связь к другой карточке"><span></span></button>' : ""}
     </article>
   `).join("");
 
@@ -83,6 +101,50 @@ function renderBoard() {
       deleteBlock(card.dataset.blockId);
     });
     card.querySelector(".block-link")?.addEventListener("click", (event) => event.stopPropagation());
+    const directionHandle = card.querySelector(".direction-handle");
+    if (directionHandle) {
+      directionHandle.addEventListener("pointerdown", (event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        visualLinkDrag = {
+          sourceId: card.dataset.blockId,
+          pointerId: event.pointerId,
+          endX: card.offsetLeft + card.offsetWidth / 2,
+          endY: card.offsetTop + card.offsetHeight,
+        };
+        directionHandle.setPointerCapture(event.pointerId);
+      });
+      directionHandle.addEventListener("pointermove", (event) => {
+        if (!visualLinkDrag || event.pointerId !== visualLinkDrag.pointerId) return;
+        const boardRect = board.getBoundingClientRect();
+        visualLinkDrag.endX = event.clientX - boardRect.left;
+        visualLinkDrag.endY = event.clientY - boardRect.top;
+        renderVisualLinks();
+      });
+      const finishDirectionLink = (event) => {
+        if (!visualLinkDrag || event.pointerId !== visualLinkDrag.pointerId) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const targetCard = document.elementFromPoint(event.clientX, event.clientY)?.closest(".block-card");
+        if (targetCard && targetCard.dataset.blockId !== visualLinkDrag.sourceId) {
+          const sourceId = visualLinkDrag.sourceId;
+          const targetId = targetCard.dataset.blockId;
+          visualLinks = visualLinks.filter((link) => !(link.sourceId === sourceId && link.targetId === targetId));
+          visualLinks.push({ sourceId, targetId });
+        }
+        visualLinkDrag = null;
+        renderVisualLinks();
+        scheduleSave();
+      };
+      directionHandle.addEventListener("pointerup", finishDirectionLink);
+      directionHandle.addEventListener("pointercancel", (event) => {
+        if (!visualLinkDrag || event.pointerId !== visualLinkDrag.pointerId) return;
+        visualLinkDrag = null;
+        renderVisualLinks();
+      });
+      directionHandle.addEventListener("click", (event) => event.stopPropagation());
+    }
     const resizeHandle = card.querySelector(".resize-handle");
     resizeHandle.addEventListener("pointerdown", (event) => {
       if (event.button !== 0) return;
@@ -115,6 +177,7 @@ function renderBoard() {
       fitCardContent(pointerResize.card, pointerResize.block);
       renderSubblocksOnBoard();
       updateBoardExtent();
+      renderVisualLinks();
     });
     const finishResize = (event) => {
       if (!pointerResize || event.pointerId !== pointerResize.pointerId) return;
@@ -142,6 +205,7 @@ function renderBoard() {
       fitCardContent(card, block);
       renderSubblocksOnBoard();
       updateBoardExtent();
+      renderVisualLinks();
       scheduleSave();
     });
     card.addEventListener("click", () => {
@@ -188,6 +252,7 @@ function renderBoard() {
       pointerDrag.card.style.top = `${pointerDrag.block.y}px`;
       renderSubblocksOnBoard();
       updateBoardExtent();
+      renderVisualLinks();
     });
     const finishDrag = (event) => {
       if (!pointerDrag || event.pointerId !== pointerDrag.pointerId) return;
@@ -212,6 +277,50 @@ function renderBoard() {
   if (contentGrew) scheduleSave();
   renderSubblocksOnBoard();
   updateBoardExtent();
+  renderVisualLinks();
+}
+
+function visualPath(startX, startY, endX, endY) {
+  const deltaY = Math.abs(endY - startY);
+  const curve = Math.max(24, deltaY * 0.35);
+  const direction = endY >= startY ? 1 : -1;
+  return `M ${startX} ${startY} C ${startX} ${startY + curve * direction}, ${endX} ${endY - curve * direction}, ${endX} ${endY}`;
+}
+
+function renderVisualLinks() {
+  if (!visualConnections) return;
+
+  const paths = visualLinks.map((link) => {
+    const source = board.querySelector(`.block-card[data-block-id="${CSS.escape(link.sourceId)}"]`);
+    const target = board.querySelector(`.block-card[data-block-id="${CSS.escape(link.targetId)}"]`);
+    if (!source || !target) return "";
+
+    const startX = source.offsetLeft + source.offsetWidth / 2;
+    const startY = source.offsetTop + source.offsetHeight;
+    const endX = target.offsetLeft + target.offsetWidth / 2;
+    const endY = target.offsetTop;
+    return `<path class="visual-direction" d="${visualPath(startX, startY, endX, endY)}"/>`;
+  }).join("");
+
+  let preview = "";
+  if (visualLinkDrag) {
+    const source = board.querySelector(`.block-card[data-block-id="${CSS.escape(visualLinkDrag.sourceId)}"]`);
+    if (source) {
+      const startX = source.offsetLeft + source.offsetWidth / 2;
+      const startY = source.offsetTop + source.offsetHeight;
+      preview = `<path class="visual-direction visual-direction-preview" d="${visualPath(startX, startY, visualLinkDrag.endX, visualLinkDrag.endY)}"/>`;
+    }
+  }
+
+  visualConnections.innerHTML = `
+    <defs>
+      <marker id="direction-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+        <path d="M 0 0 L 8 4 L 0 8 z"></path>
+      </marker>
+    </defs>
+    ${paths}
+    ${preview}
+  `;
 }
 
 function subblockLayout(block) {
@@ -275,6 +384,11 @@ function updateBoardExtent() {
   connections.setAttribute("width", `${width}px`);
   connections.setAttribute("height", `${height}px`);
   connections.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  if (visualConnections) {
+    visualConnections.setAttribute("width", `${width}px`);
+    visualConnections.setAttribute("height", `${height}px`);
+    visualConnections.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  }
 }
 
 function fitCardContent(card, block) {
@@ -380,10 +494,19 @@ function scheduleSave() {
 
 async function save() {
   try {
-    const response = await fetch(blocksApiUrl, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ blocks }),
+    if (!documentUrl || !supabaseConfig.publishableKey) throw new Error("Supabase не настроен.");
+    const response = await fetch(`${supabaseConfig.url}/rest/v1/editor_documents`, {
+      method: "POST",
+      headers: {
+        apikey: supabaseConfig.publishableKey,
+        Authorization: `Bearer ${supabaseConfig.publishableKey}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      },
+      body: JSON.stringify([{
+        section_key: dataset,
+        data: dataset === "second" ? { blocks, visualLinks } : { blocks },
+      }]),
     });
     if (!response.ok) {
       const result = await response.json().catch(() => ({}));
@@ -396,10 +519,25 @@ async function save() {
 
 async function load() {
   try {
-    const response = await fetch(blocksApiUrl);
+    if (!documentUrl || !supabaseConfig.publishableKey) throw new Error("Supabase не настроен.");
+    const response = await fetch(documentUrl, {
+      headers: {
+        apikey: supabaseConfig.publishableKey,
+        Authorization: `Bearer ${supabaseConfig.publishableKey}`,
+      },
+    });
     if (!response.ok) throw new Error("Не удалось загрузить данные.");
-    const document = await response.json();
+    const rows = await response.json();
+    const document = rows[0]?.data;
     if (!document || !Array.isArray(document.blocks)) throw new Error("Файл данных имеет неверный формат.");
+    visualLinks = dataset === "second" && Array.isArray(document.visualLinks)
+      ? document.visualLinks.filter((link) =>
+          link &&
+          typeof link.sourceId === "string" &&
+          typeof link.targetId === "string" &&
+          link.sourceId !== link.targetId
+        )
+      : [];
     let needsMigration = false;
     blocks = document.blocks.map((block, index) => {
       const width = Number.isFinite(block.width) && block.width >= 140 ? block.width : 180;
@@ -442,6 +580,11 @@ function addBlock() {
 function deleteBlock(blockId) {
   if (!blocks.some((block) => block.id === blockId)) return;
   blocks = blocks.filter((block) => block.id !== blockId);
+  if (dataset === "second") {
+    visualLinks = visualLinks.filter(
+      (link) => link.sourceId !== blockId && link.targetId !== blockId,
+    );
+  }
   if (activeBlockId === blockId) closeDrawer();
   renderBoard();
   scheduleSave();

@@ -2,11 +2,11 @@
   "blocks": [
     {
       "id": "206d95e5-dd74-44b5-a018-a56ac84f17ce",
-      "title": "Новый блок",
+      "title": "работа с референсом",
       "description": "",
       "url": "",
-      "x": 641,
-      "y": 50,
+      "x": 638,
+      "y": 39,
       "width": 180,
       "height": 56,
       "fontScale": 1,
@@ -14,11 +14,11 @@
     },
     {
       "id": "27a2159e-a658-404f-94c1-6d0db303cd1c",
-      "title": "Новый блок",
+      "title": "или самостоятельное создание идеи",
       "description": "",
       "url": "",
-      "x": 863,
-      "y": 50,
+      "x": 897,
+      "y": 32,
       "width": 180,
       "height": 56,
       "fontScale": 1,
@@ -26,7 +26,7 @@
     },
     {
       "id": "93a90a7c-c474-462f-b757-f0b3b176f847",
-      "title": "Новый блок",
+      "title": "идея музыкальная формируется просто, зарисовка",
       "description": "",
       "url": "",
       "x": 747,
@@ -38,7 +38,7 @@
     },
     {
       "id": "1c29e97a-6ba7-4b50-95a1-c0249512fcd7",
-      "title": "Новый блок",
+      "title": "структура приобретает более полную картину",
       "description": "",
       "url": "",
       "x": 747,
@@ -50,7 +50,7 @@
     },
     {
       "id": "5171d44a-341c-41c2-bc1b-649aaefa8efd",
-      "title": "Новый блок",
+      "title": "делаем мямли",
       "description": "",
       "url": "",
       "x": 880,
@@ -62,11 +62,11 @@
     },
     {
       "id": "f19fccbd-9523-4356-8109-fddd6d8199ee",
-      "title": "Новый блок",
+      "title": "просто дорабатываем до ощущения готово",
       "description": "",
       "url": "",
-      "x": 616,
-      "y": 358,
+      "x": 611,
+      "y": 366,
       "width": 180,
       "height": 56,
       "fontScale": 1,
@@ -74,11 +74,11 @@
     },
     {
       "id": "b125c5ee-22b8-478e-b68f-e84ef0304f60",
-      "title": "Новый блок",
+      "title": "пишем текст",
       "description": "",
       "url": "",
-      "x": 905,
-      "y": 416,
+      "x": 949,
+      "y": 407,
       "width": 180,
       "height": 56,
       "fontScale": 1,
@@ -86,7 +86,7 @@
     },
     {
       "id": "0a228268-e0b6-4863-8336-77ecb4922779",
-      "title": "Новый блок",
+      "title": "окончаетльная полировка",
       "description": "",
       "url": "",
       "x": 782,
@@ -98,7 +98,7 @@
     },
     {
       "id": "0b95fd8d-8ada-4e2f-bd97-ae6e800febf1",
-      "title": "Новый блок",
+      "title": "готов трек, работаем с оформлением",
       "description": "",
       "url": "",
       "x": 954,
@@ -110,11 +110,11 @@
     },
     {
       "id": "84725e4b-791d-4768-81c9-97444d1c09ac",
-      "title": "Новый блок",
+      "title": "он готов как релиз и ждет релиза",
       "description": "",
       "url": "",
-      "x": 960,
-      "y": 636,
+      "x": 952,
+      "y": 674,
       "width": 180,
       "height": 56,
       "fontScale": 1,
@@ -122,15 +122,61 @@
     },
     {
       "id": "f792c6d0-cde8-435a-bb43-21c5c26c0ecf",
-      "title": "Новый блок",
+      "title": "уже релизнуто и хранится в отдельной папке как уже готовый релиз и закрытый вопрос",
       "description": "",
       "url": "",
-      "x": 845,
-      "y": 737,
+      "x": 803,
+      "y": 806,
       "width": 180,
       "height": 56,
       "fontScale": 1,
       "subblocks": []
+    }
+  ],
+  "visualLinks": [
+    {
+      "sourceId": "206d95e5-dd74-44b5-a018-a56ac84f17ce",
+      "targetId": "93a90a7c-c474-462f-b757-f0b3b176f847"
+    },
+    {
+      "sourceId": "27a2159e-a658-404f-94c1-6d0db303cd1c",
+      "targetId": "93a90a7c-c474-462f-b757-f0b3b176f847"
+    },
+    {
+      "sourceId": "93a90a7c-c474-462f-b757-f0b3b176f847",
+      "targetId": "1c29e97a-6ba7-4b50-95a1-c0249512fcd7"
+    },
+    {
+      "sourceId": "1c29e97a-6ba7-4b50-95a1-c0249512fcd7",
+      "targetId": "5171d44a-341c-41c2-bc1b-649aaefa8efd"
+    },
+    {
+      "sourceId": "1c29e97a-6ba7-4b50-95a1-c0249512fcd7",
+      "targetId": "f19fccbd-9523-4356-8109-fddd6d8199ee"
+    },
+    {
+      "sourceId": "5171d44a-341c-41c2-bc1b-649aaefa8efd",
+      "targetId": "b125c5ee-22b8-478e-b68f-e84ef0304f60"
+    },
+    {
+      "sourceId": "b125c5ee-22b8-478e-b68f-e84ef0304f60",
+      "targetId": "0a228268-e0b6-4863-8336-77ecb4922779"
+    },
+    {
+      "sourceId": "f19fccbd-9523-4356-8109-fddd6d8199ee",
+      "targetId": "0a228268-e0b6-4863-8336-77ecb4922779"
+    },
+    {
+      "sourceId": "0a228268-e0b6-4863-8336-77ecb4922779",
+      "targetId": "0b95fd8d-8ada-4e2f-bd97-ae6e800febf1"
+    },
+    {
+      "sourceId": "0b95fd8d-8ada-4e2f-bd97-ae6e800febf1",
+      "targetId": "84725e4b-791d-4768-81c9-97444d1c09ac"
+    },
+    {
+      "sourceId": "84725e4b-791d-4768-81c9-97444d1c09ac",
+      "targetId": "f792c6d0-cde8-435a-bb43-21c5c26c0ecf"
     }
   ]
 }

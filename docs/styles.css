@@ -15,6 +15,9 @@ button { color: inherit; }
   min-height: 100vh;
   position: relative;
 }
+.page-section + .page-section {
+  border-top: 1px solid #dedede;
+}
 .app-shell { position: relative; min-height: 100vh; }
 .section-frame {
   width: 100%;
@@ -38,6 +41,23 @@ button { color: inherit; }
 }
 .connections { z-index: 0; overflow: visible; pointer-events: none; }
 .connection { fill: none; stroke: #c9c9c9; stroke-width: 1.5; }
+.visual-connections {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: visible;
+  pointer-events: none;
+}
+.visual-direction {
+  fill: none;
+  stroke: #777;
+  stroke-width: 1.5;
+  marker-end: url(#direction-arrow);
+}
+.visual-direction-preview {
+  stroke-dasharray: 5 4;
+  opacity: 0.7;
+}
 .subblock-layer, .parent-layer { pointer-events: none; }
 .subblock-layer { z-index: 1; }
 .parent-layer { z-index: 2; }
@@ -117,6 +137,25 @@ button { color: inherit; }
   cursor: nwse-resize;
   touch-action: none;
 }
+.direction-handle {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: -6px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #aaa;
+  border-radius: 50%;
+  background: #fff;
+  cursor: crosshair;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  touch-action: none;
+}
+.direction-handle:hover { border-color: #555; background: #eee; }
 .resize-handle span { width: 7px; height: 7px; border-right: 1px solid #888; border-bottom: 1px solid #888; }
 .resize-handle:hover span { border-color: #222; }
 .block-card:hover { border-color: #999; }
